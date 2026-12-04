@@ -1,6 +1,6 @@
 # Torneio Quant V3
 
-Cada temporada iniciada explicitamente recebe 15 contas de 100,00 USDT virtuais. A chave da temporada é única. Reexecutar a abertura com a mesma política devolve o mesmo identificador. A criação das 15 contas ocorre em uma transação. A página administrativa liga a temporada V3 ao torneio existente e mostra ranking por patrimônio líquido, volume de saídas, motivos e estado operacional.
+Cada temporada iniciada explicitamente recebe 16 contas de 100,00 USDT virtuais. A chave da temporada é única. Reexecutar a abertura com a mesma política devolve o mesmo identificador. A criação das 16 contas ocorre em uma transação. A página administrativa liga a temporada V3 ao torneio existente e mostra ranking por patrimônio líquido, volume de saídas, motivos e estado operacional.
 
 A agenda usa UTC e intervalos de 1, 5 e 15 minutos conforme a família. As sete estratégias técnicas reaproveitam as regras de preço e volume e podem gerar propostas em sua agenda mesmo quando o sistema de previsão não gera dados. O tick verifica risco com cada nova cotação gravada. O SWING_4H preserva o horizonte de 4 horas e aguarda política aprovada. As famílias que dependem de inferência permanecem aguardando política. FUNDING_BIAS fica em caixa até existir execução perpétua, com mark, funding e margem. Os dois identificadores 10x conservam a identificação da família, com execução V3 spot a 1x.
 

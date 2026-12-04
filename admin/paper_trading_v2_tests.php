@@ -71,6 +71,13 @@ for ($i = 0; $i <= 16; $i++) {
         'high_price'=>$close+.5, 'low_price'=>$close-.5, 'volume'=>10];
 }
 $breakout = $technical->decide('BREAKOUT', $up, $flat, $config, [], $candles);
+$graphUp = $technical->decide('GRAPH_TRADE', $up, $flat, $config);
+$graphDown = $technical->decide('GRAPH_TRADE', $down, $flat, $config);
+$graphNeutral = $technical->decide('GRAPH_TRADE', $indeterminate, ['position_side'=>'LONG'], $config);
+ptCheck($graphUp['action'] === 'OPEN_LONG', 'Trade no grafico compra quando o sinal de 15m indica alta');
+ptCheck($graphDown['action'] === 'OPEN_SHORT', 'Trade no grafico vende quando o sinal de 15m indica baixa');
+ptCheck($technical->decide('GRAPH_TRADE', $down, ['position_side'=>'LONG'], $config)['action'] === 'CLOSE_LONG+OPEN_SHORT', 'Trade no grafico reverte quando o sinal muda');
+ptCheck($graphNeutral['action'] === 'HOLD_LONG' && $graphNeutral['reason_codes'] === ['GRAPH_NEUTRAL'], 'Trade no grafico nao encerra antes do vencimento ao receber sinal neutro');
 ptCheck($breakout['action'] === 'OPEN_LONG' && $breakout['expected_edge_pct'] > .27, 'Rompimento calcula ATR com histórico suficiente para abrir');
 ptCheck($technical->decide('BREAKOUT', $down, $flat, $config, [], $candles)['action'] === 'NO_TRADE', 'Previsão contrária bloqueia compra técnica');
 $confirmed = ['15m'=>$up, '24h'=>$up];

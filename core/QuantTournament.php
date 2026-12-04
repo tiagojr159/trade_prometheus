@@ -39,7 +39,8 @@ final class QuantTournament
                 throw new \RuntimeException('SEASON_POLICY_MISMATCH');
             }
             $existing = (int)$this->query('SELECT COUNT(*) FROM quant_tournament_accounts WHERE season_id=?', [$id])->fetchColumn();
-            if ($existing === 15) return $id;
+            $expectedAccounts = count(QuantPolicy::definition()['strategies']);
+            if ($existing === $expectedAccounts) return $id;
             if ($existing !== 0) throw new \RuntimeException('SEASON_INCOMPLETE');
             foreach (array_keys(QuantPolicy::definition()['strategies']) as $strategy) {
                 $this->query('INSERT INTO quant_tournament_accounts

@@ -17,6 +17,7 @@ final class PaperTournamentAutoInstaller
         '016_paper_heartbeat_waiting_data.sql',
         '017_paper_swing_4h.sql',
         '018_leveraged_strategies_10_27.sql',
+        '027_graph_trade_strategy.sql',
     ];
 
     public static function ensureInstalled(): bool

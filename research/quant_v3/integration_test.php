@@ -75,8 +75,10 @@ try {
         'Idempotent season creation');
     $account = $db->query("SELECT id FROM quant_tournament_accounts WHERE season_id=$first AND strategy_key='MOMENTUM'")->fetchColumn();
     $balance = $db->query('SELECT season_id,COUNT(*) n,SUM(cash) total FROM quant_tournament_accounts GROUP BY season_id')->fetchAll();
-    check(count($balance) === 2 && count(array_filter($balance, static fn($row): bool => (int)$row['n'] === 15
-        && (float)$row['total'] === 1500.0)) === 2, '15 accounts and 1500 USDT independently per season');
+    $expectedAccounts = count(QuantPolicy::definition()['strategies']);
+    check(count($balance) === 2 && count(array_filter($balance, static fn($row): bool => (int)$row['n'] === $expectedAccounts
+        && (float)$row['total'] === 100.0 * $expectedAccounts)) === 2,
+        $expectedAccounts . ' accounts and ' . (100 * $expectedAccounts) . ' USDT independently per season');
     $addCandle = $db->prepare('INSERT INTO market_data
         (symbol,source,interval_name,open_time,close_time,open_price,high_price,low_price,close_price,volume,available_at,ingested_at,temporal_quality)
         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)');

@@ -42,7 +42,7 @@ final class PaperTrader
             $accountStmt = $pdo->prepare('SELECT * FROM paper_trading_v2_accounts WHERE mode=? FOR UPDATE');
             $accountStmt->execute([$mode]);
             $account = $accountStmt->fetch(PDO::FETCH_ASSOC);
-            if (!$config || !$account) throw new \RuntimeException('Aplique as migrations 013 a 018 do torneio de estratégias paper em ordem.');
+            if (!$config || !$account) throw new \RuntimeException('Aplique as migrations do torneio de estratégias paper em ordem.');
             $pdo->prepare('UPDATE paper_trading_heartbeat SET status=?,last_started_at=NOW(),last_error=NULL WHERE mode=?')->execute([(int)$config['enabled'] ? 'ACTIVE' : 'STOPPED', $mode]);
             if (!(int)$config['enabled']) {
                 $pdo->commit();
@@ -58,12 +58,19 @@ final class PaperTrader
             }
 
             $riskClosed = false;
-            $riskReason = $this->riskExit($account, (float)$market['close_price'], $config);
+            $graphTradeMode = $mode === 'GRAPH_TRADE';
             $forecastMode = in_array($mode, ['PROMETHEUS', 'MULTIHORIZON', 'INVERSE'], true);
-            if (($forecastMode || $mode === 'SWING_4H') && $riskReason === null && $account['position_side'] !== 'FLAT') {
+            // The chart strategy is intentionally held until the forecast's
+            // target_time. Its ordinary stop/target/time-barrier would stop
+            // before the chart result is available and break the one-signal /
+            // one-evaluation comparison.
+            $riskReason = $graphTradeMode ? null : $this->riskExit($account, (float)$market['close_price'], $config);
+            if (($forecastMode || $mode === 'SWING_4H' || $graphTradeMode) && $riskReason === null && $account['position_side'] !== 'FLAT') {
                 $entry = Database::fetch('SELECT target_time FROM predictions WHERE id=?', [$account['entry_prediction_id']]);
                 if ($entry && $market['close_time'] >= $entry['target_time']) {
-                    $riskReason = 'Vencimento da previsão que originou a posição.';
+                    $riskReason = $graphTradeMode
+                        ? 'Fim da janela de 15 minutos do sinal no gráfico; encerra no ponto de avaliação.'
+                        : 'Vencimento da previsão que originou a posição.';
                 }
             }
             if ($riskReason !== null && $account['position_side'] !== 'FLAT') {
@@ -99,7 +106,8 @@ final class PaperTrader
                     $candles15m = $this->historicalCandles($pdo, $symbol, '15m', (string)$p['created_at'], in_array($mode, ['STRATEGY_10_10X'], true) ? 60 : 25);
                     $decision = $this->paperStrategies->decide($mode, $p, $account, $config, $candles1m, $candles15m, $horizons);
                 }
-                if ((strpos((string)$decision['action'], 'OPEN_') !== false || $decision['action'] === 'ADD_LONG')
+                if ($mode !== 'GRAPH_TRADE'
+                    && (strpos((string)$decision['action'], 'OPEN_') !== false || $decision['action'] === 'ADD_LONG')
                     && !empty($config['avoid_volatile'])
                     && in_array(strtoupper((string)($p['regime'] ?? '')), ['VOLATILE', 'HIGH_VOLATILITY'], true)) {
                     $decision['action'] = explode('+', $decision['action'])[0];
@@ -122,7 +130,7 @@ final class PaperTrader
                 $lastOrderAt = $lastOrder->fetchColumn();
                 $withinCooldown = $lastOrderAt && (time() - strtotime((string)$lastOrderAt)) < (int)$config['cooldown_minutes'] * 60;
                 $actionWantsOpen = strpos((string)$decision['action'], 'OPEN_') !== false || $decision['action'] === 'ADD_LONG';
-                if ($withinCooldown && $actionWantsOpen) {
+                if ($mode !== 'GRAPH_TRADE' && $withinCooldown && $actionWantsOpen) {
                     // During cooldown, allow a signal reversal to close the current
                     // position but never open the opposite side in the same event.
                     $pairedClose = strpos((string)$decision['action'], '+OPEN_');

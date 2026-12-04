@@ -27,6 +27,7 @@ final class PaperStrategyEngine
         'FUNDING_BIAS' => 'Funding · viés de carregamento',
         'REBALANCE' => 'Rebalanceamento · BTC/USDT',
         'VWAP_TREND' => 'VWAP · preço e volume',
+        'GRAPH_TRADE' => 'Trade no gráfico · segue a previsão de 15m',
         'STRATEGY_10_10X' => 'Estrategia 10 - Donchian 55 - 10x',
         'STRATEGY_27_10X' => 'Estrategia 27 - PVT - 10x',
     ];
@@ -62,6 +63,7 @@ final class PaperStrategyEngine
         if ($mode === 'FUNDING_BIAS') return $this->fundingBias($prediction, $position, $config, $candles1m, $candles15m);
         if ($mode === 'REBALANCE') return $this->rebalance($prediction, $position, $config, $candles1m, $horizons);
         if ($mode === 'VWAP_TREND') return $this->vwapTrend($prediction, $position, $config, $candles1m, $candles15m);
+        if ($mode === 'GRAPH_TRADE') return $this->graphTrade($prediction, $position, $config);
         if ($mode === 'STRATEGY_10_10X') return $this->donchian55($prediction, $position, $config, $candles15m);
         if ($mode === 'STRATEGY_27_10X') return $this->priceVolumeTrend($prediction, $position, $config, $candles1m);
         if ($mode === 'ADAPTIVE') {
@@ -73,6 +75,85 @@ final class PaperStrategyEngine
         }
 
         return $this->result('NO_TRADE', $prediction, null, null, 0.0, ['UNKNOWN_STRATEGY'], 'Estratégia simulada desconhecida.');
+    }
+
+    /**
+     * Follows the chart's 15-minute prediction without adding another filter.
+     * PaperTrader closes the position at the entry prediction target_time; the
+     * evaluator records the hit/miss after that same observation is available.
+     */
+    private function graphTrade(array $p, array $position, array $config): array
+    {
+        $current = (string)($position['position_side'] ?? 'FLAT');
+        $direction = (string)($p['predicted_direction'] ?? 'INDETERMINATE');
+        $cost = 2.0 * ((float)($config['fee_pct'] ?? 0.0) + (float)($config['slippage_pct'] ?? 0.0));
+
+        if (!in_array($direction, ['UP', 'DOWN'], true)) {
+            return $this->result(
+                $current === 'FLAT' ? 'NO_TRADE' : 'HOLD_' . $current,
+                $p,
+                0.0,
+                null,
+                $cost,
+                ['GRAPH_NEUTRAL'],
+                'O gráfico não indica alta nem baixa; aguarda o vencimento do sinal ativo sem abrir nova posição.'
+            );
+        }
+
+        $side = $direction === 'UP' ? 'LONG' : 'SHORT';
+        $score = $side === 'LONG'
+            ? (float)($p['probability_up'] ?? 0.5)
+            : -(float)($p['probability_down'] ?? 0.5);
+
+        if ($current === $side) {
+            return $this->result(
+                'HOLD_' . $side,
+                $p,
+                $score,
+                null,
+                $cost,
+                ['GRAPH_SIGNAL', 'POSITION_ALREADY_ALIGNED'],
+                'Mantém a posição na mesma direção indicada pelo gráfico; a saída ocorre no vencimento da previsão.'
+            );
+        }
+
+        if ($side === 'SHORT' && empty($config['allow_short'])) {
+            return $this->result(
+                $current === 'LONG' ? 'CLOSE_LONG' : 'NO_TRADE',
+                $p,
+                $score,
+                null,
+                $cost,
+                ['GRAPH_SIGNAL', 'SHORT_DISABLED'],
+                'O gráfico indica baixa; fecha uma compra existente, mas o SHORT sintético está desativado.'
+            );
+        }
+
+        if ($current === 'FLAT') {
+            return $this->result(
+                'OPEN_' . $side,
+                $p,
+                $score,
+                null,
+                $cost,
+                ['GRAPH_SIGNAL'],
+                'Abre a posição exatamente na direção indicada pelo gráfico de 15 minutos.'
+            );
+        }
+
+        $action = 'CLOSE_' . $current;
+        if (($config['reversal_policy'] ?? 'CLOSE_REVERSE') === 'CLOSE_REVERSE') {
+            $action .= '+OPEN_' . $side;
+        }
+        return $this->result(
+            $action,
+            $p,
+            $score,
+            null,
+            $cost,
+            ['GRAPH_SIGNAL', 'DIRECTION_REVERSAL'],
+            'O gráfico mudou de direção; fecha a posição anterior e aplica a nova direção.'
+        );
     }
 
     private function swing(array $p, array $position, array $config, array $candles, array $horizons): array

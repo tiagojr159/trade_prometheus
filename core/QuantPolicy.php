@@ -35,6 +35,9 @@ final class QuantPolicy
                 'FUNDING_BIAS' => [900, '4h', 'PERPETUAL'],
                 'REBALANCE' => [900, '4h', 'MODEL_STACK'],
                 'VWAP_TREND' => [300, '1h', 'TECHNICAL'],
+                // V3 keeps this forecast-driven family behind the same
+                // validated-model policy as the other model strategies.
+                'GRAPH_TRADE' => [300, '15m', 'MODEL'],
                 'STRATEGY_10_10X' => [900, '4h', 'TECHNICAL'],
                 'STRATEGY_27_10X' => [300, '1h', 'TECHNICAL'],
             ],

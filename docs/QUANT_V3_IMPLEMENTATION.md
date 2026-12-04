@@ -2,7 +2,7 @@
 
 | Área | Entrega |
 |---|---|
-| Torneio | Temporadas explícitas, 15 contas isoladas, agenda UTC por família, execução e risco com cotação spot, idempotência e reconciliação decimal. |
+| Torneio | Temporadas explícitas, 16 contas isoladas, agenda UTC por família, execução e risco com cotação spot, idempotência e reconciliação decimal. |
 | Dados | Candles registrados com corte pela ingestão real e contiguidade. Arquivos Binance spot e perpétuo em caches distintos, checksums e disponibilidade simulada identificada no histórico reconstruído. |
 | Inferência | Regressão logística L2, imputação e escala de treino, Platt em janela separada e teste cronológico purgado. Artefato JSON por horizonte e paridade com PHP. |
 | Magnitude | Referência empírica por classe aprendida no treino. A mistura usa a probabilidade direcional e retorna média bruta e quantis indicativos. |
